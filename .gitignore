@@ -1,0 +1,25 @@
+.DS_Store
+._*
+Build/
+build/
+.build/
+DerivedData/
+*.log
+*.tmp
+*.backup
+*.before-state-fix
+*.all-gestures-working
+*.zip
+*.dmg
+.env
+.env.*
+adbkey
+adbkey.pub
+xcuserdata/
+
+# Local compiled binaries
+/Engine/
+/Frameworks/
+/Resources/AppIcon.iconset/
+
+/Resources/AppIcon.iconset/
