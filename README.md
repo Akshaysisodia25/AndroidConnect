@@ -60,6 +60,9 @@ ANDROID_CONNECT_ENGINE_APP="/path/to/Android Connect.app" ./build.sh
 
 The script also copies the source bundle's `Contents/Frameworks` when
 present. The engine binaries are local build inputs.
+Builds using Xcode 26 or later compile the layered macOS icon from
+`Resources/AppIcon.icon`. Builds using the Command Line Tools use the
+bundled `AppIcon.icns` fallback.
 
 ## Credits
 
