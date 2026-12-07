@@ -246,7 +246,15 @@ void samsung_install_hover(SDL_Window *window) {
     native.hasShadow = YES;
 
     content.wantsLayer = YES;
-    content.layer.cornerRadius = 24.0;
+
+    NSString *radiusValue =
+        [[NSProcessInfo processInfo] environment][@"ANDROID_CONNECT_RADIUS"];
+
+    CGFloat radius = radiusValue ? [radiusValue doubleValue] : 24.0;
+    radius = MAX(0.0, MIN(50.0, radius));
+
+    content.layer.cornerRadius = radius;
+
     content.layer.masksToBounds = YES;
     content.layer.cornerCurve = kCACornerCurveContinuous;
 
@@ -296,6 +304,106 @@ void samsung_install_hover(SDL_Window *window) {
     bar.layer.masksToBounds = YES;
     bar.hidden = YES;
     [native invalidateShadow];
+
+    NSString *rememberLayout =
+        [[NSProcessInfo processInfo] environment]
+            [@"ANDROID_CONNECT_REMEMBER_LAYOUT"];
+
+    if (![rememberLayout isEqualToString:@"0"]) {
+
+        NSString *folder = [
+            NSHomeDirectory()
+            stringByAppendingPathComponent:
+            @"Library/Application Support/AndroidConnect"
+        ];
+
+        [[NSFileManager defaultManager]
+            createDirectoryAtPath:folder
+            withIntermediateDirectories:YES
+            attributes:nil
+            error:nil];
+
+        NSString *layoutPath = [
+            folder stringByAppendingPathComponent:
+            @"MirrorWindow.plist"
+        ];
+
+        NSDictionary *saved = [
+            NSDictionary dictionaryWithContentsOfFile:layoutPath
+        ];
+
+        __weak NSWindow *layoutWindow = native;
+
+        __block BOOL restored = NO;
+        __block NSRect lastFrame = NSZeroRect;
+
+        NSTimer *layoutTimer = [
+            NSTimer timerWithTimeInterval:0.25
+            repeats:YES
+            block:^(NSTimer *timer) {
+
+                NSWindow *w = layoutWindow;
+
+                if (!w) {
+                    [timer invalidate];
+                    return;
+                }
+
+                if (!w.isVisible || w.isMiniaturized ||
+                    (w.styleMask & NSWindowStyleMaskFullScreen)) {
+                    return;
+                }
+
+                if (!restored) {
+                    restored = YES;
+
+                    if (saved[@"frame"]) {
+                        NSRect frame =
+                            NSRectFromString(saved[@"frame"]);
+
+                        BOOL visible = NO;
+
+                        for (NSScreen *screen in [NSScreen screens]) {
+                            NSRect area = NSIntersectionRect(
+                                frame, screen.visibleFrame);
+
+                            if (area.size.width >= 80 &&
+                                area.size.height >= 80) {
+                                visible = YES;
+                                break;
+                            }
+                        }
+
+                        if (visible &&
+                            frame.size.width >= 100 &&
+                            frame.size.height >= 100) {
+
+                            [w setFrame:frame display:YES];
+                        }
+                    }
+                }
+
+                NSRect current = w.frame;
+
+                if (!NSEqualRects(current, lastFrame)) {
+                    BOOL success = [
+                        @{@"frame": NSStringFromRect(current)}
+                        writeToFile:layoutPath
+                        atomically:YES
+                    ];
+
+                    if (success) {
+                        lastFrame = current;
+                    }
+                }
+            }
+        ];
+
+        [[NSRunLoop mainRunLoop]
+            addTimer:layoutTimer
+            forMode:NSRunLoopCommonModes];
+    }
+
 
 
     __weak NSWindow *weakWindow = native;

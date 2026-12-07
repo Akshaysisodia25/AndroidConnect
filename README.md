@@ -37,9 +37,29 @@ Android devices from your Mac.
 
 ## Development Status
 
-Version 1.0 - Initial development release.
+The development dashboard includes automatic reconnection, USB preference,
+wireless pairing by code or QR, and USB-assisted hotspot mirroring. The
+hotspot controls require confirmation before enabling legacy wireless ADB,
+which is unencrypted. Disable Hotspot Mirroring checks the phone over USB
+before reporting that legacy wireless ADB is off.
 
-Tested on MacBook Pro M4 and Samsung Galaxy S24 Ultra.
+Native hotspot deactivation (Step 91H.4) was verified on a MacBook Pro M4
+and a Samsung Galaxy S24 Ultra.
+
+## Local build
+
+`./build.sh` compiles and locally signs the application in
+`Build/Test/Android Connect.app`. It requires a locally prepared app bundle
+containing `Contents/Resources/Engine` with ADB, the custom scrcpy client
+and its matching scrcpy server. The default source bundle is
+`Build/Android Connect.app`. To use a different engine bundle, run:
+
+```sh
+ANDROID_CONNECT_ENGINE_APP="/path/to/Android Connect.app" ./build.sh
+```
+
+The script also copies the source bundle's `Contents/Frameworks` when
+present. The engine binaries are local build inputs.
 
 ## Credits
 
