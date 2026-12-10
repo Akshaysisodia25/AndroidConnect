@@ -9,6 +9,7 @@ struct AndroidDevice: Identifiable, Sendable {
     let wireless: Bool
 
     var hardwareSerial: String = ""
+    var marketName: String = ""
 
     var physicalID: String {
         hardwareSerial.isEmpty ? id : hardwareSerial
@@ -16,8 +17,8 @@ struct AndroidDevice: Identifiable, Sendable {
 
 
     var name: String {
-        if model == "SM_S928B" || model == "SM-S928B" {
-            return "Galaxy S24 Ultra"
+        if !marketName.isEmpty {
+            return marketName
         }
         return model.replacingOccurrences(of: "_", with: " ")
     }
@@ -817,7 +818,7 @@ struct ContentView: View {
                             }
 
                             guard parts.count >= 2,
-                                  parts[1] == "device"
+                                  String(parts[1]) == "device"
                             else { return nil }
 
                             let serial = String(parts[0])
@@ -875,12 +876,41 @@ struct ContentView: View {
                         hardwareSerial = ""
                     }
 
+                    var marketName = ""
+                    do {
+                        let propProcess = Process()
+                        let propPipe = Pipe()
+                        propProcess.executableURL = adb
+                        propProcess.arguments = ["-s", serial, "shell", "getprop", "ro.product.marketname"]
+                        propProcess.standardOutput = propPipe
+                        propProcess.standardError = FileHandle.nullDevice
+                        try propProcess.run()
+
+                        let propDeadline = Date().addingTimeInterval(0.35)
+                        while propProcess.isRunning && Date() < propDeadline {
+                            Thread.sleep(forTimeInterval: 0.02)
+                        }
+                        if propProcess.isRunning {
+                            propProcess.terminate()
+                        } else if propProcess.terminationStatus == 0 {
+                            let data = propPipe.fileHandleForReading.readDataToEndOfFile()
+                            let value = String(decoding: data, as: UTF8.self)
+                                .trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !value.isEmpty && value.lowercased() != "unknown" {
+                                marketName = value
+                            }
+                        }
+                    } catch {
+                        marketName = ""
+                    }
+
                     return AndroidDevice(
                                 id: serial,
                                 model: model,
                                 wireless: serial.contains(":")
                                     || serial.contains("_adb-tls"),
-                        hardwareSerial: hardwareSerial
+                        hardwareSerial: hardwareSerial,
+                        marketName: marketName
                             )
                         }
                 } catch {

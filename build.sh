@@ -6,11 +6,45 @@ cd "$(dirname "$0")"
 ROOT="$PWD"
 APP="$ROOT/Build/Test/Android Connect.app"
 ENGINE_APP="${ANDROID_CONNECT_ENGINE_APP:-$ROOT/Build/Android Connect.app}"
-ENGINE="$ENGINE_APP/Contents/Resources/Engine"
 
-for engine_file in adb scrcpy scrcpy-server; do
-    if [[ ! -f "$ENGINE/$engine_file" ]]; then
-        echo "Missing engine file: $ENGINE/$engine_file" >&2
+if [[ -d "$ENGINE_APP/Contents/Resources/Engine" ]]; then
+    ENGINE="$ENGINE_APP/Contents/Resources/Engine"
+elif [[ -d "$ROOT/Engine" ]]; then
+    ENGINE="$ROOT/Engine"
+else
+    ENGINE=""
+fi
+
+resolve_engine_file() {
+    local name="$1"
+    if [[ -n "$ENGINE" && -f "$ENGINE/$name" ]]; then
+        echo "$ENGINE/$name"
+        return 0
+    fi
+    if command -v "$name" >/dev/null 2>&1; then
+        command -v "$name"
+        return 0
+    fi
+    if [[ "$name" == "scrcpy-server" ]]; then
+        local brew_prefix
+        brew_prefix="$(brew --prefix scrcpy 2>/dev/null || true)"
+        if [[ -n "$brew_prefix" && -f "$brew_prefix/share/scrcpy/scrcpy-server" ]]; then
+            echo "$brew_prefix/share/scrcpy/scrcpy-server"
+            return 0
+        fi
+    fi
+    return 1
+}
+
+ADB_BIN="$(resolve_engine_file adb || true)"
+SCRCPY_BIN="$(resolve_engine_file scrcpy || true)"
+SCRCPY_SERVER_BIN="$(resolve_engine_file scrcpy-server || true)"
+
+for pair in "adb:$ADB_BIN" "scrcpy:$SCRCPY_BIN" "scrcpy-server:$SCRCPY_SERVER_BIN"; do
+    name="${pair%%:*}"
+    path="${pair#*:}"
+    if [[ -z "$path" || ! -f "$path" ]]; then
+        echo "Missing engine file: $name (checked Engine/, Build/, and PATH)" >&2
         exit 1
     fi
 done
@@ -57,7 +91,9 @@ fi
 
 echo "Bundling custom Android engine..."
 
-cp -R "$ENGINE/." "$APP/Contents/Resources/Engine/"
+cp "$ADB_BIN" "$APP/Contents/Resources/Engine/adb"
+cp "$SCRCPY_BIN" "$APP/Contents/Resources/Engine/scrcpy"
+cp "$SCRCPY_SERVER_BIN" "$APP/Contents/Resources/Engine/scrcpy-server"
 if [[ -d "$ENGINE_APP/Contents/Frameworks" ]]; then
     mkdir -p "$APP/Contents/Frameworks"
     cp -R "$ENGINE_APP/Contents/Frameworks/." "$APP/Contents/Frameworks/"
